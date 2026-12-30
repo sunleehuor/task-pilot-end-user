@@ -5,6 +5,7 @@ import { useApp } from "../hooks/useApp"
 import { useAuthMe } from "../services/auth"
 import SplashPage from "@/pages/Splash"
 import { ENV_APP_NAME } from "../constants/env"
+import GlobalQueryErrorHandler from "./GlobalQueryErrorHandler"
 
 export default function GuardProvider() {
   const [isShowSplash, setShowSplash] = useState(true)
@@ -41,6 +42,7 @@ export default function GuardProvider() {
   return (
     <>
       <title>{ENV_APP_NAME}</title>
+      <GlobalQueryErrorHandler />
       <Outlet />
     </>
   )
