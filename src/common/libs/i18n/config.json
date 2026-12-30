@@ -1,0 +1,15 @@
+{
+  "type": "json",
+  "defaultLocale": "en",
+  "locales": [
+    { "lang": "en", "file": "en/translation.json" },
+    { "lang": "km", "file": "km/translation.json" }
+  ],
+  "localePath": "src/common/libs/i18n/locales",
+  "style": {
+    "keyQuote": "none",
+    "valueQuote": "single",
+    "indent": 2,
+    "trailingComma": "all"
+  }
+}
