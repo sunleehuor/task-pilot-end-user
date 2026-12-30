@@ -1,5 +1,6 @@
 import App from "@/App"
 import { AuthenticatedLayout } from "@/components/layout/AuthenticatedLayout"
+import ForgotPasswordPage from "@/pages/auth/ForgotPassword"
 import LoginPage from "@/pages/auth/Login"
 import RegisterPage from "@/pages/auth/Register"
 import HomePage from "@/pages/Home"
@@ -31,6 +32,10 @@ const router = createBrowserRouter([
       {
         path: "/register",
         Component: RegisterPage,
+      },
+      {
+        path: "/forgot-password",
+        Component: ForgotPasswordPage,
       },
     ],
   },

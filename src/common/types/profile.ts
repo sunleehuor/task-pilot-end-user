@@ -1,7 +1,8 @@
 export interface IProfile {
   uuid: string
-  phoneCode: string
-  phoneNumber: string
+  email?: string | null
+  phoneCode?: string | null
+  phoneNumber?: string | null
   name: string | null
   dob: string | null
   enabled: boolean

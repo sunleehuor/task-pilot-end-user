@@ -64,6 +64,9 @@ function getStartOfToday(): Date {
 
 function formatPhoneDisplay(profile?: IProfile): string {
   if (!profile) return ""
+  if (!profile.phoneCode || !profile.phoneNumber) {
+    return profile.email ?? ""
+  }
   const prefix = profile.phoneCode.startsWith("+")
     ? profile.phoneCode
     : `+${profile.phoneCode}`

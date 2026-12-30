@@ -8,6 +8,7 @@ import type { IBaseResponse } from "../types/request"
 
 export const REFRESH_TOKEN_IGNORE_ROUTER = [
   "/api/v1/auth/login",
+  "/api/v1/auth/email/",
   "/api/v1/auth/refresh",
 ]
 
@@ -48,7 +49,7 @@ export const api = ky.create({
 
     afterResponse: [
       async (response) => {
-        const { getAppRefreshToken, setAppToken } = useApp()
+        const { getAppRefreshToken, setAppToken, clearAll } = useApp()
         // Global error logging (optional)
         if (!response.response.ok) {
           // Invalid token
@@ -66,7 +67,9 @@ export const api = ky.create({
                 })
                 .json<IBaseResponse<IAUthLoginRes>>()
               setAppToken(res.data, new Date(Date.now() + res.data.expiredIn))
-            } catch {}
+            } catch {
+              clearAll()
+            }
           }
 
           const res = await response.response.json()

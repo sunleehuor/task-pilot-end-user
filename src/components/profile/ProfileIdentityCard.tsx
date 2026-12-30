@@ -25,9 +25,10 @@ export function ProfileIdentityCard({
 
   const displayName = profile?.name?.trim() || t("profile.guestName")
   const initials = getInitials(displayName)
-  const formattedPhone = profile
-    ? `${profile.phoneCode.startsWith("+") ? profile.phoneCode : `+${profile.phoneCode}`} ${profile.phoneNumber}`
-    : t("profile.noPhone")
+  const formattedContact =
+    profile?.phoneCode && profile?.phoneNumber
+      ? `${profile.phoneCode.startsWith("+") ? profile.phoneCode : `+${profile.phoneCode}`} ${profile.phoneNumber}`
+      : profile?.email || t("profile.noPhone")
 
   return (
     <section
@@ -48,7 +49,7 @@ export function ProfileIdentityCard({
             {displayName}
           </h1>
           <span className="font-mono text-xs font-medium text-muted-foreground tabular-nums">
-            {formattedPhone}
+            {formattedContact}
           </span>
         </div>
       </div>

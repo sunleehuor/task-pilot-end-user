@@ -10,7 +10,7 @@ export default function GuardProvider() {
   const [isShowSplash, setShowSplash] = useState(true)
 
   const { clearAll } = useApp()
-  const { data, error, isPending } = useAuthMe()
+  const { data, error, isPending } = useAuthMe(true)
 
   const location = useLocation()
   const navigate = useNavigate()
@@ -20,7 +20,9 @@ export default function GuardProvider() {
 
     const isAuthenticated = !!data?.data && !error?.message
     const isPublicPath =
-      location.pathname === "/login" || location.pathname === "/register"
+      location.pathname === "/login" ||
+      location.pathname === "/register" ||
+      location.pathname === "/forgot-password"
 
     if (isAuthenticated) {
       if (isPublicPath) navigate("/", { replace: true })

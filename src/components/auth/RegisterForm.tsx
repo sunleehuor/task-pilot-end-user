@@ -1,37 +1,37 @@
-import { PHONE_COUNTRY_CODES } from "@/common/constants/app"
-import { ENV_APP_NAME } from "@/common/constants/env"
 import { useApp } from "@/common/hooks/useApp"
 import { QK } from "@/common/libs/queryClient"
-import { useAuthRegister } from "@/common/services/auth"
+import {
+  useAuthEmailRegister,
+  useAuthEmailResendOtp,
+  useAuthEmailVerifyOtp,
+} from "@/common/services/auth"
+import { OTP_PURPOSE } from "@/common/types/auth"
 import { Button } from "@/components/ui/button"
-import { Checkbox } from "@/components/ui/checkbox"
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { Spinner } from "@/components/ui/spinner"
 import { useQueryClient } from "@tanstack/react-query"
 import { cn } from "cn"
-import { Controller, useForm } from "react-hook-form"
+import { Controller, useForm, useWatch } from "react-hook-form"
 import { useTranslation } from "react-i18next"
 import { useNavigate } from "react-router"
 import { toast } from "sonner"
 import {
+  AuthEmailField,
+  AuthOtpSection,
   AuthPasswordField,
-  AuthPhoneField,
-  normalizePhoneCode,
-  normalizePhoneNumber,
+  useOtpCountdown,
 } from "./AuthFields"
 
 interface RegisterFormValues {
   name: string
-  countryCode: string
-  phone: string
+  email: string
+  otp: string
   password: string
-  acceptTerms: boolean
 }
 
 /**
- * Create-account form supporting optional name, phone number registration,
- * password rules, and terms consent.
+ * Registration form integrated with email OTP send, resend, and verification endpoints.
  */
 export function RegisterForm({
   className,
@@ -41,26 +41,75 @@ export function RegisterForm({
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const { setAppToken } = useApp()
-  const registerMutation = useAuthRegister()
+  const countdown = useOtpCountdown(0)
+
+  const registerMutation = useAuthEmailRegister()
+  const verifyMutation = useAuthEmailVerifyOtp()
+  const resendMutation = useAuthEmailResendOtp()
 
   const form = useForm<RegisterFormValues>({
     defaultValues: {
       name: "",
-      countryCode: PHONE_COUNTRY_CODES[0].value,
-      phone: "",
+      email: "",
+      otp: "",
       password: "",
-      acceptTerms: true,
     },
   })
 
-  function onSubmit(values: RegisterFormValues) {
+  const watchedEmail = useWatch({ control: form.control, name: "email" })
+  const emailValue = watchedEmail.trim() || "name@company.com"
+
+  async function handleSendCode() {
+    const valid = await form.trigger(["name", "email", "password"])
+    if (!valid) return
+
+    const values = form.getValues()
     const trimmedName = values.name.trim()
     registerMutation.mutate(
       {
-        phoneCode: normalizePhoneCode(values.countryCode),
-        phoneNumber: normalizePhoneNumber(values.phone),
+        email: values.email.trim(),
         password: values.password,
         name: trimmedName ? trimmedName : null,
+      },
+      {
+        onSuccess: (res) => {
+          countdown.start(60)
+          toast.success(res.message)
+        },
+        onError: (err) => {
+          toast.error(err.message)
+        },
+      }
+    )
+  }
+
+  async function handleResendCode() {
+    const valid = await form.trigger("email")
+    if (!valid) return
+
+    resendMutation.mutate(
+      {
+        email: form.getValues("email").trim(),
+        purpose: OTP_PURPOSE.REGISTER,
+      },
+      {
+        onSuccess: (res) => {
+          countdown.start(60)
+          toast.success(res.message)
+        },
+        onError: (err) => {
+          countdown.start(0)
+          toast.error(err.message)
+        },
+      }
+    )
+  }
+
+  function onSubmit(values: RegisterFormValues) {
+    verifyMutation.mutate(
+      {
+        email: values.email.trim(),
+        otp: values.otp,
       },
       {
         onSuccess: async (res) => {
@@ -79,10 +128,10 @@ export function RegisterForm({
   return (
     <form
       onSubmit={form.handleSubmit(onSubmit)}
-      className={cn("flex flex-col gap-4", className)}
+      className={cn("flex flex-col gap-3", className)}
       {...props}
     >
-      <FieldGroup className="gap-4">
+      <FieldGroup className="gap-3">
         <Controller
           name="name"
           control={form.control}
@@ -106,8 +155,11 @@ export function RegisterForm({
             },
           }}
           render={({ field, fieldState }) => (
-            <Field aria-invalid={fieldState.invalid}>
-              <FieldLabel htmlFor="register-name">
+            <Field aria-invalid={fieldState.invalid} className="gap-1">
+              <FieldLabel
+                htmlFor="register-name"
+                className="text-[13px] font-medium"
+              >
                 {t("fields.fullName")}
               </FieldLabel>
               <Input
@@ -117,10 +169,10 @@ export function RegisterForm({
                 autoComplete="name"
                 placeholder={t("placeholders.fullName")}
                 aria-invalid={fieldState.invalid}
-                className="h-10"
+                className="h-10 rounded-none bg-background px-3 text-sm"
               />
               {fieldState.error && (
-                <p className="text-sm text-destructive">
+                <p className="text-xs text-destructive">
                   {fieldState.error.message}
                 </p>
               )}
@@ -128,23 +180,38 @@ export function RegisterForm({
           )}
         />
 
-        <AuthPhoneField
+        <AuthEmailField
           control={form.control}
-          countryCodeName="countryCode"
-          phoneName="phone"
-          label={t("fields.mobileNumber")}
-          hint={t("auth.phoneVerifyHint")}
-          id="register-phone"
+          name="email"
+          id="register-email"
+          label={t("fields.workEmail")}
+          actionLabel={t("auth.sendCode")}
+          actionDisabled={
+            registerMutation.isPending || resendMutation.isPending
+          }
+          onAction={handleSendCode}
+        />
+
+        <AuthOtpSection
+          control={form.control}
+          name="otp"
+          label={t("auth.otpLabel")}
+          hint={t("auth.otpHint", { email: emailValue })}
+          resendSeconds={countdown.seconds}
+          resendDisabled={
+            resendMutation.isPending || registerMutation.isPending
+          }
+          onResend={handleResendCode}
+          ariaLabel={t("auth.otpLabel")}
         />
 
         <AuthPasswordField
           control={form.control}
           name="password"
           id="register-password"
-          label={t("fields.createPassword")}
+          label={t("fields.password")}
           placeholder={t("placeholders.minPassword")}
           autoComplete="new-password"
-          hint={t("auth.passwordRequirements")}
           rules={{
             required: t("validations.isRequired", {
               value: t("fields.password"),
@@ -159,48 +226,13 @@ export function RegisterForm({
           }}
         />
 
-        <Controller
-          name="acceptTerms"
-          control={form.control}
-          rules={{
-            validate: (value) => value || t("validations.acceptTerms"),
-          }}
-          render={({ field, fieldState }) => (
-            <Field aria-invalid={fieldState.invalid}>
-              <label className="flex cursor-pointer items-start gap-2.5">
-                <Checkbox
-                  checked={field.value}
-                  onCheckedChange={field.onChange}
-                  className="mt-0.5"
-                />
-                <span className="text-[13px] leading-snug text-muted-foreground">
-                  {t("auth.termsPrefix", { appName: ENV_APP_NAME })}{" "}
-                  <span className="text-foreground underline">
-                    {t("auth.termsOfService")}
-                  </span>{" "}
-                  {t("auth.and")}{" "}
-                  <span className="text-foreground underline">
-                    {t("auth.privacyPolicy")}
-                  </span>
-                  .
-                </span>
-              </label>
-              {fieldState.error && (
-                <p className="text-sm text-destructive">
-                  {fieldState.error.message}
-                </p>
-              )}
-            </Field>
-          )}
-        />
-
         <Button
           type="submit"
-          disabled={registerMutation.isPending}
-          className="h-12 w-full text-sm font-semibold"
+          disabled={verifyMutation.isPending}
+          className="h-10 w-full rounded-none text-[13px] font-medium"
         >
-          {registerMutation.isPending && <Spinner className="mr-2 size-4" />}
-          {t("auth.registerPhoneButton")}
+          {verifyMutation.isPending && <Spinner className="mr-2 size-4" />}
+          {t("auth.createAccount")}
         </Button>
       </FieldGroup>
     </form>
